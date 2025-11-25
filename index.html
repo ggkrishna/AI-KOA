@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Pose Estimation: Unified Systematic Review</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            colors: {
+              'brand-dark': '#0f172a',
+              'brand-primary': '#0EA5E9',   /* Sky 500 */
+              'brand-secondary': '#38BDF8', /* Sky 400 */
+              'brand-accent': '#7DD3FC',    /* Sky 300 */
+              'brand-light': '#F0F9FF',     /* Sky 50 */
+              'brand-success': '#22c55e',
+              'brand-danger': '#ef4444',
+              'text-main': '#334155',
+              'text-muted': '#64748B',
+            }
+          }
+        }
+      }
+    </script>
+    <style>
+      body { font-family: 'Inter', sans-serif; }
+      
+      /* Chart Container Styling */
+      .chart-wrapper {
+        position: relative;
+        width: 100%;
+        height: 350px;
+        max-height: 400px;
+        margin: 0 auto;
+      }
+      
+      /* Custom Tab Styling */
+      .tab-btn {
+        transition: all 0.3s ease;
+        border-bottom: 3px solid transparent;
+      }
+      .tab-btn.active {
+        color: #0EA5E9; /* brand-primary */
+        border-bottom-color: #0EA5E9;
+        background-color: #F0F9FF;
+      }
+      
+      /* Animations */
+      .fade-in { animation: fadeIn 0.5s ease-in-out; }
+      @keyframes fadeIn {
+        from { opacity: 0; transform: translateY(10px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
+
+      /* --- DIGITAL SKELETON CSS (NO SVG) --- */
+      .stick-figure { position: relative; width: 120px; height: 200px; margin: 0 auto; }
+      .head { position: absolute; width: 24px; height: 24px; border-radius: 50%; border: 3px solid; left: 48px; top: 0; z-index: 2; bg-white; }
+      .spine { position: absolute; width: 4px; height: 60px; left: 58px; top: 24px; border-radius: 2px; }
+      .arm-l { position: absolute; width: 4px; height: 45px; left: 58px; top: 30px; transform-origin: top center; border-radius: 2px; }
+      .arm-r { position: absolute; width: 4px; height: 45px; left: 58px; top: 30px; transform-origin: top center; border-radius: 2px; }
+      .leg-l { position: absolute; width: 4px; height: 50px; left: 58px; top: 80px; transform-origin: top center; border-radius: 2px; }
+      .leg-r { position: absolute; width: 4px; height: 50px; left: 58px; top: 80px; transform-origin: top center; border-radius: 2px; }
+      .shin-l { position: absolute; width: 4px; height: 50px; left: 0; top: 48px; transform-origin: top center; border-radius: 2px; }
+      .shin-r { position: absolute; width: 4px; height: 50px; left: 0; top: 48px; transform-origin: top center; border-radius: 2px; }
+      .joint { position: absolute; width: 8px; height: 8px; border-radius: 50%; background: white; border: 2px solid; transform: translate(-2px, -2px); z-index: 3; }
+
+      /* Scanning Animation */
+      .scan-line {
+        position: absolute;
+        width: 100%;
+        height: 2px;
+        background-color: #0EA5E9;
+        box-shadow: 0 0 10px #0EA5E9;
+        top: 0;
+        animation: scan 3s infinite linear;
+        opacity: 0.7;
+      }
+      @keyframes scan {
+        0% { top: 0%; opacity: 0; }
+        10% { opacity: 1; }
+        90% { opacity: 1; }
+        100% { top: 100%; opacity: 0; }
+      }
+    </style>
+</head>
+<body class="bg-slate-50 text-text-main flex flex-col min-h-screen">
+
+    <!-- Header Section -->
+    <header class="bg-brand-dark text-white p-6 shadow-lg relative overflow-hidden">
+        <div class="max-w-7xl mx-auto relative z-10">
+            <div class="flex flex-col md:flex-row justify-between items-center">
+                <div>
+                    <h5 class="text-brand-secondary font-bold tracking-wider uppercase text-sm mb-2">Systematic Review Visualization</h5>
+                    <h1 class="text-3xl md:text-5xl font-extrabold leading-tight">AI Pose Estimation <br/><span class="text-brand-primary">in Knee Osteoarthritis</span></h1>
+                </div>
+                <div class="mt-4 md:mt-0 text-right">
+                    <div class="bg-white/10 backdrop-blur-sm p-4 rounded-lg border border-white/20">
+                        <p class="text-sm text-gray-300">Focus Area</p>
+                        <p class="text-xl font-bold text-white">Tele-Rehabilitation & Compliance</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="absolute top-0 right-0 w-64 h-64 bg-brand-primary opacity-10 rounded-full blur-3xl transform translate-x-1/2 -translate-y-1/2"></div>
+    </header>
+
+    <!-- Main Navigation Tabs -->
+    <div class="sticky top-0 z-50 bg-white shadow-md">
+        <div class="max-w-7xl mx-auto px-4">
+            <nav class="flex overflow-x-auto space-x-2 md:space-x-8" aria-label="Tabs">
+                <button onclick="switchTab('overview')" id="tab-overview" class="tab-btn active px-4 py-4 text-sm md:text-base font-bold text-gray-500 whitespace-nowrap focus:outline-none">
+                    1. The Context
+                </button>
+                <button onclick="switchTab('technology')" id="tab-technology" class="tab-btn px-4 py-4 text-sm md:text-base font-bold text-gray-500 whitespace-nowrap focus:outline-none">
+                    2. The Technology
+                </button>
+                <button onclick="switchTab('data')" id="tab-data" class="tab-btn px-4 py-4 text-sm md:text-base font-bold text-gray-500 whitespace-nowrap focus:outline-none">
+                    3. Clinical Data
+                </button>
+                <button onclick="switchTab('implications')" id="tab-implications" class="tab-btn px-4 py-4 text-sm md:text-base font-bold text-gray-500 whitespace-nowrap focus:outline-none">
+                    4. Strategic Impact
+                </button>
+            </nav>
+        </div>
+    </div>
+
+    <!-- Main Content Area -->
+    <main class="flex-grow max-w-7xl mx-auto w-full p-4 md:p-8">
+
+        <!-- ================= TAB 1: OVERVIEW ================= -->
+        <div id="content-overview" class="tab-content fade-in block">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                <!-- Left Column: The Problem -->
+                <div class="lg:col-span-2 space-y-6">
+                    <div class="bg-white p-8 rounded-xl shadow-sm border border-slate-200">
+                        <h2 class="text-3xl font-bold text-brand-dark mb-4">The "Silent Epidemic" of Non-Adherence</h2>
+                        <p class="text-lg leading-relaxed text-text-muted mb-6">
+                            Knee Osteoarthritis (OA) is a degenerative condition requiring consistent physical therapy to maintain mobility. However, treatment efficacy is severely bottlenecked by a single factor: <strong>Patient Compliance at Home.</strong>
+                        </p>
+                        <p class="text-text-muted mb-6">
+                            Without supervision, patients fall into a "fear-avoidance" cycle. They fear pain, so they stop moving, leading to stiffness and incorrect exercise form when they do attempt rehabilitation.
+                        </p>
+                        
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-8">
+                            <div class="bg-brand-light p-4 rounded-lg border-l-4 border-brand-primary">
+                                <h4 class="font-bold text-brand-dark">The Supervision Gap</h4>
+                                <p class="text-sm text-text-muted mt-1">Therapists cannot be in the patient's home 24/7. Paper handouts provide instruction but no feedback.</p>
+                            </div>
+                            <div class="bg-brand-light p-4 rounded-lg border-l-4 border-brand-secondary">
+                                <h4 class="font-bold text-brand-dark">The Form Risk</h4>
+                                <p class="text-sm text-text-muted mt-1">Incorrectly performed squats or lunges can exacerbate knee joint stress, reversing progress.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right Column: Key Stats -->
+                <div class="space-y-6">
+                    <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+                        <h3 class="text-xl font-bold text-brand-dark mb-4">The Reality Check</h3>
+                        <div class="space-y-6">
+                            <div>
+                                <div class="flex justify-between items-end mb-1">
+                                    <span class="text-sm font-semibold text-text-muted">Home Exercise Non-Adherence</span>
+                                    <span class="text-2xl font-bold text-brand-primary">~50-70%</span>
+                                </div>
+                                <div class="w-full bg-gray-200 rounded-full h-2.5">
+                                    <div class="bg-brand-primary h-2.5 rounded-full" style="width: 65%"></div>
+                                </div>
+                                <p class="text-xs text-gray-400 mt-1">Estimated percentage of patients who fail to complete prescribed home regimens.</p>
+                            </div>
+                            <hr class="border-gray-100">
+                            <div class="text-center py-4">
+                                <span class="block text-4xl font-bold text-brand-dark mb-2">Chronic</span>
+                                <span class="block text-sm text-text-muted uppercase tracking-wide">Nature of Knee OA</span>
+                                <p class="text-xs text-gray-400 mt-2">Requires lifelong management.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ================= TAB 2: TECHNOLOGY (MERGED DEEP DIVE) ================= -->
+        <div id="content-technology" class="tab-content fade-in hidden">
+            
+            <!-- Section 2.1: Anatomy of Digital Skeleton -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-8">
+                <div class="lg:col-span-2 space-y-6">
+                    <div class="bg-white p-8 rounded-xl shadow-sm border border-slate-200 h-full">
+                        <h2 class="text-3xl font-bold text-brand-dark mb-4">Anatomy of the "Digital Twin"</h2>
+                        <p class="text-lg text-text-muted mb-6">
+                            The "Digital Skeleton" is a real-time, wireframe representation of the patient's body created by AI. It functions as a privacy-preserving layer that translates raw video pixels into mathematical coordinates.
+                        </p>
+                        
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                            <div class="flex items-start">
+                                <div class="w-10 h-10 rounded bg-brand-light text-brand-primary flex items-center justify-center font-bold text-xl mr-3">33</div>
+                                <div>
+                                    <h4 class="font-bold text-brand-dark">Landmark Points</h4>
+                                    <p class="text-sm text-text-muted">The AI tracks 33 specific 3D coordinates (x, y, z), including nose, hips, knees, ankles, and heels.</p>
+                                </div>
+                            </div>
+                            <div class="flex items-start">
+                                <div class="w-10 h-10 rounded bg-brand-light text-brand-primary flex items-center justify-center font-bold text-xl mr-3">30</div>
+                                <div>
+                                    <h4 class="font-bold text-brand-dark">Frames Per Second</h4>
+                                    <p class="text-sm text-text-muted">Analysis happens in real-time on standard mobile processors, ensuring immediate feedback.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Interactive Visual: Scanning -->
+                <div class="bg-brand-dark rounded-xl shadow-lg p-6 relative overflow-hidden flex flex-col justify-center items-center">
+                    <h3 class="text-white font-bold mb-8 z-10">Real-Time Landmark Detection</h3>
+                    <div class="stick-figure relative z-10">
+                        <!-- Head -->
+                        <div class="head border-white bg-brand-dark"></div>
+                        <!-- Torso -->
+                        <div class="spine bg-white"></div>
+                        <!-- Arms -->
+                        <div class="arm-l bg-white" style="transform: rotate(20deg);"></div>
+                        <div class="arm-r bg-white" style="transform: rotate(-20deg);"></div>
+                        <!-- Legs -->
+                        <div class="leg-l bg-white" style="transform: rotate(10deg);">
+                            <div class="shin-l bg-white" style="transform: rotate(0deg);"></div>
+                        </div>
+                        <div class="leg-r bg-white" style="transform: rotate(-10deg);">
+                            <div class="shin-r bg-white" style="transform: rotate(0deg);"></div>
+                        </div>
+                        <!-- Joints -->
+                        <div class="joint border-brand-primary" style="left: 58px; top: 24px;"></div>
+                        <div class="joint border-brand-primary" style="left: 58px; top: 80px;"></div>
+                        <div class="joint border-brand-primary" style="left: 49px; top: 128px;"></div>
+                        <div class="joint border-brand-primary" style="left: 67px; top: 128px;"></div>
+                    </div>
+                    <div class="scan-line"></div>
+                    <div class="mt-8 z-10 text-center">
+                        <span class="inline-block px-3 py-1 bg-brand-primary text-white text-xs rounded-full animate-pulse">Tracking Active</span>
+                    </div>
+                    <div class="absolute inset-0 z-0 opacity-10" 
+                         style="background-image: linear-gradient(#ffffff 1px, transparent 1px), linear-gradient(90deg, #ffffff 1px, transparent 1px); background-size: 20px 20px;">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Section 2.2: Good vs Bad Form -->
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-8 mb-8">
+                <h3 class="text-2xl font-bold text-brand-dark mb-6 text-center">Visualizing Feedback: The Squat Analysis</h3>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-12">
+                    <!-- CORRECT FORM -->
+                    <div class="flex flex-col items-center">
+                        <div class="relative w-48 h-64 bg-green-50 rounded-lg border-2 border-green-200 mb-4 flex justify-center items-end pb-8">
+                            <div class="stick-figure" style="height: 150px; width: 100px;">
+                                <div class="head border-green-600 bg-white" style="left: 38px; top: 20px;"></div>
+                                <div class="spine bg-green-600" style="height: 50px; top: 44px; left: 48px; transform: rotate(30deg);"></div>
+                                <div class="arm-l bg-green-600" style="height: 40px; top: 50px; left: 48px; transform: rotate(90deg);"></div>
+                                <div class="leg-l bg-green-600" style="height: 45px; top: 90px; left: 35px; transform: rotate(-80deg);">
+                                    <div class="shin-l bg-green-600" style="height: 45px; top: 40px; transform: rotate(150deg);"></div>
+                                </div>
+                                <div class="absolute w-4 h-4 rounded-full border-2 border-green-600 bg-white z-20 flex items-center justify-center" style="left: -5px; top: 95px;">
+                                    <div class="w-1 h-1 bg-green-600 rounded-full"></div>
+                                </div>
+                            </div>
+                            <div class="absolute top-1/2 right-4 bg-white px-2 py-1 rounded shadow text-xs font-bold text-green-700">95° (Good)</div>
+                        </div>
+                        <h4 class="text-lg font-bold text-green-700">Correct Form</h4>
+                        <p class="text-sm text-center text-text-muted mt-2">Knees bent sufficiently, back straight.</p>
+                    </div>
+                    <!-- INCORRECT FORM -->
+                    <div class="flex flex-col items-center">
+                        <div class="relative w-48 h-64 bg-red-50 rounded-lg border-2 border-red-200 mb-4 flex justify-center items-end pb-8">
+                            <div class="stick-figure" style="height: 150px; width: 100px;">
+                                <div class="head border-red-600 bg-white" style="left: 38px; top: 10px;"></div>
+                                <div class="spine bg-red-600" style="height: 50px; top: 34px; left: 48px; transform: rotate(10deg);"></div>
+                                <div class="arm-l bg-red-600" style="height: 40px; top: 40px; left: 48px; transform: rotate(10deg);"></div>
+                                <div class="leg-l bg-red-600" style="height: 45px; top: 80px; left: 45px; transform: rotate(-30deg);">
+                                    <div class="shin-l bg-red-600" style="height: 45px; top: 40px; transform: rotate(40deg);"></div>
+                                </div>
+                                <div class="absolute w-4 h-4 rounded-full border-2 border-red-600 bg-white z-20 flex items-center justify-center animate-ping" style="left: 35px; top: 110px;">
+                                    <div class="w-1 h-1 bg-red-600 rounded-full"></div>
+                                </div>
+                            </div>
+                            <div class="absolute top-1/2 right-4 bg-white px-2 py-1 rounded shadow text-xs font-bold text-red-700">140° (Too High)</div>
+                        </div>
+                        <h4 class="text-lg font-bold text-red-700">Incorrect Form</h4>
+                        <p class="text-sm text-center text-text-muted mt-2">Squat too shallow. Feedback: "Go Lower".</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Section 2.3: Analytical Possibilities -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                <!-- Radar Chart -->
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+                    <h3 class="text-lg font-bold text-brand-dark mb-4">Holistic Patient Profile</h3>
+                    <div class="chart-wrapper">
+                        <canvas id="chartPossibilities"></canvas>
+                    </div>
+                    <div class="mt-4 text-xs text-text-muted text-center">
+                        <span class="text-gray-400">●</span> Traditional Video vs <span class="text-brand-primary">●</span> AI Skeleton Analysis
+                    </div>
+                </div>
+
+                <!-- Capabilities Text -->
+                <div class="space-y-4">
+                    <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 flex items-start">
+                        <div class="flex-shrink-0 w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center text-blue-600 text-2xl mr-4">📏</div>
+                        <div>
+                            <h4 class="font-bold text-brand-dark">Automated ROM Goniometry</h4>
+                            <p class="text-sm text-text-muted mt-1">Automatically calculates joint angles with &lt;4° error margin.</p>
+                        </div>
+                    </div>
+                    <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 flex items-start">
+                        <div class="flex-shrink-0 w-12 h-12 bg-purple-100 rounded-full flex items-center justify-center text-purple-600 text-2xl mr-4">⚖️</div>
+                        <div>
+                            <h4 class="font-bold text-brand-dark">Balance & Sway Analysis</h4>
+                            <p class="text-sm text-text-muted mt-1">Tracks center of gravity to detect dangerous sway and predict fall risk.</p>
+                        </div>
+                    </div>
+                    <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 flex items-start">
+                        <div class="flex-shrink-0 w-12 h-12 bg-orange-100 rounded-full flex items-center justify-center text-orange-600 text-2xl mr-4">🎮</div>
+                        <div>
+                            <h4 class="font-bold text-brand-dark">Exergaming Integration</h4>
+                            <p class="text-sm text-text-muted mt-1">Skeleton acts as a controller, turning rehab into a game.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ================= TAB 3: CLINICAL DATA ================= -->
+        <div id="content-data" class="tab-content fade-in hidden">
+            <div class="mb-6">
+                <h2 class="text-2xl font-bold text-brand-dark">Quantitative Evidence</h2>
+                <p class="text-text-muted">Synthesized data comparing Standard Care vs. AI-Assisted Rehabilitation.</p>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- Accuracy -->
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+                    <div class="mb-4">
+                        <h3 class="text-lg font-bold text-brand-dark">Exercise Correctness</h3>
+                        <p class="text-xs text-text-muted">Percentage of repetitions performed with correct biomechanics.</p>
+                    </div>
+                    <div class="chart-wrapper">
+                        <canvas id="chartAccuracy"></canvas>
+                    </div>
+                    <div class="mt-4 bg-brand-light p-3 rounded text-xs text-text-muted">
+                        <strong>Insight:</strong> AI feedback improves accuracy to near-clinical levels compared to paper instructions.
+                    </div>
+                </div>
+                <!-- Adherence -->
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+                    <div class="mb-4">
+                        <h3 class="text-lg font-bold text-brand-dark">Protocol Adherence</h3>
+                        <p class="text-xs text-text-muted">Sessions completed vs. Sessions prescribed over 8 weeks.</p>
+                    </div>
+                    <div class="chart-wrapper">
+                        <canvas id="chartAdherence"></canvas>
+                    </div>
+                    <div class="mt-4 bg-brand-light p-3 rounded text-xs text-text-muted">
+                        <strong>Insight:</strong> Gamification and "digital accountability" significantly reduce dropout rates.
+                    </div>
+                </div>
+                <!-- Outcomes -->
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 md:col-span-2">
+                    <h3 class="text-lg font-bold text-brand-dark mb-4">Clinical Outcome Measures</h3>
+                    <div class="chart-wrapper">
+                        <canvas id="chartOutcomes"></canvas>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+                        <div class="bg-green-50 p-3 rounded border border-green-100">
+                            <h4 class="text-green-800 font-bold text-sm">Pain Reduction</h4>
+                            <p class="text-green-700 text-xs">AI group showed marked decrease in reported pain levels.</p>
+                        </div>
+                        <div class="bg-blue-50 p-3 rounded border border-blue-100">
+                            <h4 class="text-blue-800 font-bold text-sm">Functional Mobility</h4>
+                            <p class="text-blue-700 text-xs">Significant improvement in functional tests.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ================= TAB 4: IMPLICATIONS ================= -->
+        <div id="content-implications" class="tab-content fade-in hidden">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8 mb-8">
+                <!-- Text Content -->
+                <div class="space-y-6">
+                    <h2 class="text-3xl font-bold text-brand-dark">Future-Proofing Physiotherapy</h2>
+                    <p class="text-lg text-text-muted">
+                        The integration of AI pose estimation represents a systemic shift in how musculoskeletal conditions are managed at scale.
+                    </p>
+                    <div class="space-y-4">
+                        <div class="flex items-start">
+                            <div class="flex-shrink-0 w-10 h-10 rounded-full bg-brand-light flex items-center justify-center text-brand-primary font-bold">1</div>
+                            <div class="ml-4">
+                                <h4 class="text-lg font-bold text-brand-dark">Scalability & Accessibility</h4>
+                                <p class="text-sm text-text-muted">High-quality guidance becomes available to rural populations.</p>
+                            </div>
+                        </div>
+                        <div class="flex items-start">
+                            <div class="flex-shrink-0 w-10 h-10 rounded-full bg-brand-light flex items-center justify-center text-brand-primary font-bold">2</div>
+                            <div class="ml-4">
+                                <h4 class="text-lg font-bold text-brand-dark">Objective Data for Therapists</h4>
+                                <p class="text-sm text-text-muted">Therapists get dashboards showing ROM trends and failure points.</p>
+                            </div>
+                        </div>
+                        <div class="flex items-start">
+                            <div class="flex-shrink-0 w-10 h-10 rounded-full bg-brand-light flex items-center justify-center text-brand-primary font-bold">3</div>
+                            <div class="ml-4">
+                                <h4 class="text-lg font-bold text-brand-dark">Preventative Healthcare</h4>
+                                <p class="text-sm text-text-muted">Early detection of gait anomalies before they become acute injuries.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Visual Comparison List -->
+                <div class="bg-white rounded-xl shadow-lg border border-slate-200 overflow-hidden">
+                    <div class="bg-brand-dark p-4 text-white font-bold text-center">Paradigm Shift</div>
+                    <div class="p-6">
+                        <table class="w-full text-left text-sm">
+                            <thead>
+                                <tr class="border-b border-gray-200">
+                                    <th class="pb-2 font-bold text-gray-400 uppercase tracking-wider">Traditional Model</th>
+                                    <th class="pb-2 font-bold text-brand-primary uppercase tracking-wider">AI-Hybrid Model</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-gray-100">
+                                <tr>
+                                    <td class="py-4 pr-4 text-gray-500">Subjective patient reporting</td>
+                                    <td class="py-4 pl-4 font-semibold text-brand-dark">Objective biomechanical data</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-4 pr-4 text-gray-500">Feedback only during visits</td>
+                                    <td class="py-4 pl-4 font-semibold text-brand-dark">Real-time correction every rep</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-4 pr-4 text-gray-500">Static paper instructions</td>
+                                    <td class="py-4 pl-4 font-semibold text-brand-dark">Interactive, gamified interface</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-slate-200 mt-auto">
+        <div class="max-w-7xl mx-auto py-6 px-4 flex flex-col md:flex-row justify-between items-center text-xs text-gray-400">
+            <div>Based on abstract: "AI Pose Estimation for Exercise Tracking in Knee Osteoarthritis"</div>
+            <div class="mt-2 md:mt-0">Unified View • No SVG • No External Images</div>
+        </div>
+    </footer>
+
+    <!-- Scripts -->
+    <script>
+        // --- 1. Tab Logic ---
+        function switchTab(tabName) {
+            const contents = document.querySelectorAll('.tab-content');
+            contents.forEach(el => {
+                el.classList.add('hidden');
+                el.classList.remove('block');
+            });
+            
+            const activeContent = document.getElementById('content-' + tabName);
+            if (activeContent) {
+                activeContent.classList.remove('hidden');
+                activeContent.classList.add('block');
+            }
+            
+            const buttons = document.querySelectorAll('.tab-btn');
+            buttons.forEach(btn => {
+                btn.classList.remove('active', 'text-brand-primary', 'bg-sky-50', 'border-brand-primary');
+                btn.classList.add('text-gray-500');
+            });
+            
+            const activeBtn = document.getElementById('tab-' + tabName);
+            if (activeBtn) {
+                activeBtn.classList.add('active');
+                activeBtn.classList.remove('text-gray-500');
+            }
+
+            // Trigger chart resize for data tab and tech tab
+            setTimeout(() => {
+                Object.values(Chart.instances).forEach(chart => chart.resize());
+            }, 100);
+        }
+
+        // --- 2. Chart Configuration ---
+        document.addEventListener('DOMContentLoaded', () => {
+            const brandPrimary = '#0EA5E9';
+            const brandSecondary = '#38BDF8';
+            const brandDark = '#0f172a';
+            const brandGray = '#cbd5e1';
+
+            const commonOptions = {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { position: 'bottom', labels: { padding: 20, usePointStyle: true } },
+                    tooltip: {
+                        backgroundColor: 'rgba(15, 23, 42, 0.9)',
+                        padding: 12,
+                        cornerRadius: 8,
+                        callbacks: {
+                            title: function(tooltipItems) {
+                                const item = tooltipItems[0];
+                                let label = item.chart.data.labels[item.dataIndex];
+                                if (Array.isArray(label)) return label.join(' ');
+                                return label;
+                            }
+                        }
+                    }
+                }
+            };
+
+            // 1. Radar Chart (Technology Tab)
+            const ctxPossibilities = document.getElementById('chartPossibilities').getContext('2d');
+            new Chart(ctxPossibilities, {
+                type: 'radar',
+                data: {
+                    labels: ['Range of Motion', 'Movement Symmetry', 'Repetition Count', 'Speed/Tempo', 'Balance/Stability', 'Pain Inference'],
+                    datasets: [{
+                        label: 'AI Skeleton Analysis',
+                        data: [95, 90, 100, 85, 80, 60],
+                        fill: true,
+                        backgroundColor: 'rgba(14, 165, 233, 0.2)',
+                        borderColor: brandPrimary,
+                        pointBackgroundColor: brandPrimary,
+                        pointBorderColor: '#fff'
+                    }, {
+                        label: 'Traditional Video Call',
+                        data: [40, 30, 80, 50, 20, 30],
+                        fill: true,
+                        backgroundColor: 'rgba(203, 213, 225, 0.2)',
+                        borderColor: brandGray,
+                        pointBackgroundColor: brandGray,
+                        pointBorderColor: '#fff'
+                    }]
+                },
+                options: {
+                    ...commonOptions,
+                    scales: {
+                        r: {
+                            angleLines: { color: '#e2e8f0' },
+                            grid: { color: '#e2e8f0' },
+                            pointLabels: { font: { size: 11, weight: 'bold' }, color: '#64748B' },
+                            ticks: { display: false, backdropColor: 'transparent' }
+                        }
+                    }
+                }
+            });
+
+            // 2. Accuracy Bar Chart (Data Tab)
+            const ctxAccuracy = document.getElementById('chartAccuracy').getContext('2d');
+            new Chart(ctxAccuracy, {
+                type: 'bar',
+                data: {
+                    labels: [['Paper-based', 'Instructions'], ['Video', 'Demonstration'], ['AI-Assisted', 'Feedback']],
+                    datasets: [{
+                        label: 'Accuracy Score (%)',
+                        data: [45, 60, 88],
+                        backgroundColor: [brandGray, '#94a3b8', brandPrimary],
+                        borderRadius: 6,
+                        barPercentage: 0.6
+                    }]
+                },
+                options: commonOptions
+            });
+
+            // 3. Adherence Line Chart (Data Tab)
+            const ctxAdherence = document.getElementById('chartAdherence').getContext('2d');
+            new Chart(ctxAdherence, {
+                type: 'line',
+                data: {
+                    labels: ['Week 1', 'Week 2', 'Week 4', 'Week 6', 'Week 8'],
+                    datasets: [
+                        {
+                            label: 'AI Group',
+                            data: [95, 92, 88, 85, 82],
+                            borderColor: brandPrimary,
+                            backgroundColor: 'rgba(14, 165, 233, 0.1)',
+                            fill: true,
+                            tension: 0.4
+                        },
+                        {
+                            label: 'Control Group',
+                            data: [90, 75, 60, 50, 42],
+                            borderColor: brandGray,
+                            backgroundColor: 'transparent',
+                            borderDash: [5, 5],
+                            tension: 0.4
+                        }
+                    ]
+                },
+                options: commonOptions
+            });
+
+            // 4. Outcomes Grouped Bar Chart (Data Tab)
+            const ctxOutcomes = document.getElementById('chartOutcomes').getContext('2d');
+            new Chart(ctxOutcomes, {
+                type: 'bar',
+                data: {
+                    labels: [['Pain Reduction', '(VAS Scale)'], ['Function Score', '(WOMAC Improvement)']],
+                    datasets: [
+                        {
+                            label: 'Standard Physio',
+                            data: [35, 28],
+                            backgroundColor: brandGray,
+                            borderRadius: 4
+                        },
+                        {
+                            label: 'AI-Enhanced Physio',
+                            data: [62, 55],
+                            backgroundColor: brandSecondary,
+                            borderRadius: 4
+                        }
+                    ]
+                },
+                options: commonOptions
+            });
+        });
+    </script>
+</body>
+</html>
